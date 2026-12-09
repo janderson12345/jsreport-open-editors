@@ -287,7 +287,7 @@ describe('open-editors fonts', () => {
     const asset = await reporter.documentStore.collection('assets').insert({ name: 'book.xlsx', content: Buffer.from('PK') })
 
     const res = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`).expect(200)
-    res.text.should.containEql('"fonts":{"omf":"local"}')
+    res.text.should.containEql('"fonts":{"base":"local","omf":"local"}')
     res.text.should.not.containEql('omfDownload')
   })
 
@@ -333,5 +333,11 @@ describe('open-editors own Save', () => {
       html.should.containEql("e.key.toLowerCase() === 's'")
     }
     require('../lib/editorPage')('docx').should.not.containEql('settings.onSave')
+  })
+
+  it('loads the served stand-in fonts in the xlsx editor and keeps base off the xlsx editor settings', () => {
+    const html = require('../lib/editorPage')('xlsx')
+    html.should.containEql('"standIns":"/docx-editor/fonts/fonts.css"')
+    html.should.containEql("if (kind === 'xlsx' && settings.fonts != null) delete settings.fonts.base")
   })
 })

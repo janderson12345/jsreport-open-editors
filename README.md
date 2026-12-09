@@ -53,10 +53,11 @@ A document names its fonts ("Calibri", "Aptos") but rarely contains them. The ed
 use, in this order:
 
 1. **Fonts installed on the viewer's computer.** On a PC with Office, Calibri, Cambria and Arial are used as they are.
-2. **Stand-in fonts served by jsreport** (docx; on by default, `fonts: { base: 'local' }`). These are metric-compatible
-   free fonts from open-docx-editor (about 1.8 MB, loaded only when needed): Carlito for Calibri, Caladea for Cambria,
-   Liberation for Arial, Times New Roman and Courier New, and a stand-in for Aptos. Lines and pages break as in Word
-   on a computer without Office.
+2. **Stand-in fonts served by jsreport** (both editors; on by default, `fonts: { base: 'local' }`, `false` to turn
+   off). These are metric-compatible free fonts from open-docx-editor (about 1.8 MB, a file loaded only when a
+   document uses it): Carlito for Calibri, Caladea for Cambria, Liberation for Arial, Times New Roman and Courier New.
+   Lines, pages and cell text fit as in Office on a computer without it. The docx editor also has a stand-in for Aptos;
+   for Aptos in workbooks, use open-metric-fonts (step 3).
 3. **open-metric-fonts** (off by default). These are look-alikes for about 150 more Microsoft fonts (Segoe UI, Tahoma,
    Century Gothic...). With `fonts.omf: 'local'`, jsreport serves them from one folder for both editors. To fill it
    once from the open-metric-fonts GitHub release, set `omfDownload`. Each file is checked against a SHA-256 pinned
