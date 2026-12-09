@@ -62,5 +62,17 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
+      # a version already on npm (0.1.0, published by hand before trusted publishing could be set up) is left as it is
+      - name: Check the version is not on npm yet
+        id: published
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if npm view "$name@$version" version > /dev/null 2>&1; then
+            echo "$name@$version is already on npm; not publishing"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # --ignore-scripts: nothing is installed or built here, the committed files are published
-      - run: npm publish --provenance --access public --ignore-scripts
+      - if: steps.published.outputs.skip != 'true'
+        run: npm publish --provenance --access public --ignore-scripts
