@@ -320,19 +320,23 @@ describe('open-editors own Save', () => {
     page({ assetId: 'a1', save: false }).should.containEql('"save":false')
   })
 
-  it('forwards the editor\'s save request to Studio on its own origin only', () => {
+  it('passes the editor\'s file to Studio on its own origin only, and Studio\'s answer back to the editor', () => {
     const html = page({ assetId: 'a1', save: true })
-    html.should.containEql("window.parent.postMessage({ type: 'open-editors-save-request', assetId: config.assetId }, location.origin)")
+    html.should.containEql("window.parent.postMessage({ type: 'open-editors-save-file', assetId: config.assetId, id: msg.id, bytes: msg.bytes }, location.origin)")
+    html.should.containEql('event.source === window.parent && event.source !== window && event.origin === location.origin')
+    html.should.containEql("error: 'Saving is turned off here'")
     html.should.containEql('save: config.save && config.assetId != null')
   })
 
-  it('routes Ctrl+S in the editors to a save request and leaves their own save hooks alone', () => {
+  it('gives the editors an onSaveFile only when saving is allowed, and no Ctrl+S handler of its own', () => {
     for (const kind of ['docx', 'xlsx']) {
       const html = require('../lib/editorPage')(kind)
-      html.should.containEql("toParent({ type: 'open-editors-save-request' })")
-      html.should.containEql("e.key.toLowerCase() === 's'")
+      html.should.containEql('settings.onSaveFile = (bytes) => saveFile(bytes)')
+      html.should.containEql('if (canSave) {')
+      html.should.containEql('editor.requestSave().then(')
+      html.should.not.containEql('keydown')
+      html.should.not.containEql('settings.onSave =')
     }
-    require('../lib/editorPage')('docx').should.not.containEql('settings.onSave')
   })
 
   it('loads the served stand-in fonts in the xlsx editor and keeps base off the xlsx editor settings', () => {

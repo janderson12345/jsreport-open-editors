@@ -81,55 +81,27 @@ function setSaving (value) {
   savingListeners.forEach((fn) => fn())
 }
 
-// stores the edited file of the editor preview `editors` into `asset`: the Save edits button, and Ctrl+S in the editor
-async function saveAsset (asset, editors) {
-  if (editors.save !== true) {
-    alert('Saving from the editor is turned off for this file type.')
-    return
-  }
+// writes `bytes` (the file from the editor's Save) into `asset`; throws with a message the editor shows
+async function storeAsset (asset, bytes) {
+  const content = toBase64(bytes)
 
-  if (saving) {
-    return
-  }
-
-  setSaving(true)
-
-  try {
-    // the editor answers 'save' only once the document is open: until then it holds an empty one, which must never
-    // be saved over the asset
-    const reply = await editors.ask('save')
-
-    if (reply == null || reply.ok !== true || reply.bytes == null || reply.bytes.length === 0) {
-      alert(reply != null && reply.error === 'not-open'
-        ? 'The file is not open in the editor yet, so there is nothing to save. Wait for it to load and try again.'
-        : 'The editor did not return the file, so the asset was not changed.')
-      return
-    }
-
-    const content = toBase64(reply.bytes)
-
-    // the same as jsreport-assets' Upload button does for an existing asset
-    if (Studio.workspaces) {
-      Studio.updateEntity({ name: asset.name, content })
-      await Studio.workspaces.save()
-      await editors.ask('saved', 3000)
-    } else {
-      await Studio.api.patch(`/odata/assets(${asset._id})`, { data: { content } })
-      await editors.ask('saved', 3000)
-      Studio.loadEntity(asset._id, true)
-    }
-  } catch (e) {
-    alert('The asset could not be saved: ' + (e && e.message ? e.message : e))
-  } finally {
-    setSaving(false)
+  // the same as jsreport-assets' Upload button does for an existing asset
+  if (Studio.workspaces) {
+    Studio.updateEntity({ name: asset.name, content })
+    await Studio.workspaces.save()
+  } else {
+    await Studio.api.patch(`/odata/assets(${asset._id})`, { data: { content } })
+    Studio.loadEntity(asset._id, true)
   }
 }
 
-// Ctrl+S in the editor: the wrapper page of an asset preview asks Studio to save
-window.addEventListener('message', (event) => {
+// the editor's Save (File > Save, its Save button, Ctrl+S, or the Save edits button below): the wrapper page of an
+// asset preview sends the file; Studio stores it in that asset and answers, so the editor marks it saved or shows
+// the error
+window.addEventListener('message', async (event) => {
   const msg = event.data
 
-  if (event.origin !== window.location.origin || msg == null || msg.type !== 'open-editors-save-request') {
+  if (event.origin !== window.location.origin || msg == null || msg.type !== 'open-editors-save-file' || typeof msg.id !== 'string') {
     return
   }
 
@@ -141,10 +113,30 @@ window.addEventListener('message', (event) => {
     return
   }
 
+  const answer = (ok, error) => event.source.postMessage({ type: 'open-editors-save-result', id: msg.id, ok, error }, window.location.origin)
   const asset = Studio.getEntityById(editors.assetId, false)
 
-  if (asset != null && OFFICE.test(asset.name || '')) {
-    saveAsset(asset, editors)
+  if (editors.save !== true || asset == null || !OFFICE.test(asset.name || '')) {
+    return answer(false, 'Saving from the editor is turned off for this file.')
+  }
+
+  if (!(msg.bytes instanceof Uint8Array) || msg.bytes.length === 0) {
+    return answer(false, 'The editor sent no file, so the asset was not changed.')
+  }
+
+  if (saving) {
+    return answer(false, 'Another save is still running. Try again in a moment.')
+  }
+
+  setSaving(true)
+
+  try {
+    await storeAsset(asset, msg.bytes)
+    answer(true)
+  } catch (e) {
+    answer(false, 'The asset could not be saved: ' + (e && e.message ? e.message : e))
+  } finally {
+    setSaving(false)
   }
 })
 
@@ -162,7 +154,7 @@ class SaveEditsButton extends Component {
     savingListeners.delete(this.update)
   }
 
-  save (asset) {
+  async save (asset) {
     const editors = editorFor(asset)
 
     if (editors == null) {
@@ -170,7 +162,19 @@ class SaveEditsButton extends Component {
       return
     }
 
-    saveAsset(asset, editors)
+    if (editors.save !== true) {
+      alert('Saving from the editor is turned off for this file type.')
+      return
+    }
+
+    // the editor's own Save: it sends the file (see the message listener above), shows Saving... and any error
+    const reply = await editors.ask('request-save', 130000)
+
+    if (reply == null) {
+      alert('The editor did not answer, so the asset was not changed.')
+    } else if (reply.error === 'not-open') {
+      alert('The file is not open in the editor yet, so there is nothing to save. Wait for it to load and try again.')
+    }
   }
 
   render () {
@@ -186,7 +190,7 @@ class SaveEditsButton extends Component {
       <div
         className={`toolbar-button ${saving ? 'disabled' : ''}`}
         onClick={() => { if (!saving) this.save(asset) }}
-        title={'Save the edits made in the preview to ' + asset.name + ' (or press Ctrl+S in the editor)'}
+        title={'Save the edits made in the preview to ' + asset.name + ' (the same as Save in the editor, or Ctrl+S there)'}
       >
         <i className='fa fa-floppy-o' />{saving ? 'Saving..' : 'Save edits'}
       </div>
