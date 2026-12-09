@@ -302,3 +302,36 @@ describe('open-editors fonts', () => {
     }
   })
 })
+
+describe('open-editors own Save', () => {
+  const page = (opts) => require('../lib/wrapperPage')({
+    kind: 'docx',
+    editorUrl: 'http://localhost/open-editors/editor/docx',
+    editorOrigin: 'null',
+    buffer: Buffer.from('x'),
+    fileName: 'a.docx',
+    settings: {},
+    ...opts
+  })
+
+  it('lets the editor save only in an asset preview that may save', () => {
+    page({ assetId: 'a1', save: true }).should.containEql('"assetId":"a1","save":true')
+    page({}).should.containEql('"assetId":null,"save":false')
+    page({ assetId: 'a1', save: false }).should.containEql('"save":false')
+  })
+
+  it('forwards the editor\'s save request to Studio on its own origin only', () => {
+    const html = page({ assetId: 'a1', save: true })
+    html.should.containEql("window.parent.postMessage({ type: 'open-editors-save-request', assetId: config.assetId }, location.origin)")
+    html.should.containEql('save: config.save && config.assetId != null')
+  })
+
+  it('routes the editors\' own Save and Ctrl+S to a save request', () => {
+    for (const kind of ['docx', 'xlsx']) {
+      const html = require('../lib/editorPage')(kind)
+      html.should.containEql("toParent({ type: 'open-editors-save-request' })")
+      html.should.containEql("e.key.toLowerCase() === 's'")
+    }
+    require('../lib/editorPage')('xlsx').should.containEql('if (/\\.xlsx$/i.test(file.fileName')
+  })
+})

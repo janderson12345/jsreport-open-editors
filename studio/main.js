@@ -135,60 +135,100 @@ function toBase64(bytes) {
   }
   return btoa(binary);
 }
+
+// one save at a time; the toolbar buttons re-render when it starts and ends
+let saving = false;
+const savingListeners = new Set();
+function setSaving(value) {
+  saving = value;
+  savingListeners.forEach(fn => fn());
+}
+
+// stores the edited file of the editor preview `editors` into `asset`: the Save edits button, and the editor's own Save
+async function saveAsset(asset, editors) {
+  if (editors.save !== true) {
+    alert('Saving from the editor is turned off for this file type.');
+    return;
+  }
+  if (saving) {
+    return;
+  }
+  setSaving(true);
+  try {
+    // the editor answers 'save' only once the document is open: until then it holds an empty one, which must never
+    // be saved over the asset
+    const reply = await editors.ask('save');
+    if (reply == null || reply.ok !== true || reply.bytes == null || reply.bytes.length === 0) {
+      alert(reply != null && reply.error === 'not-open' ? 'The file is not open in the editor yet, so there is nothing to save. Wait for it to load and try again.' : 'The editor did not return the file, so the asset was not changed.');
+      return;
+    }
+    const content = toBase64(reply.bytes);
+
+    // the same as jsreport-assets' Upload button does for an existing asset
+    if ((jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().workspaces)) {
+      jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().updateEntity({
+        name: asset.name,
+        content
+      });
+      await jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().workspaces.save();
+      await editors.ask('saved', 3000);
+    } else {
+      await jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().api.patch(`/odata/assets(${asset._id})`, {
+        data: {
+          content
+        }
+      });
+      await editors.ask('saved', 3000);
+      jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().loadEntity(asset._id, true);
+    }
+  } catch (e) {
+    alert('The asset could not be saved: ' + (e && e.message ? e.message : e));
+  } finally {
+    setSaving(false);
+  }
+}
+
+// the editor's own Save (its ribbon, Ctrl+S, xlsx Save As): the wrapper page of an asset preview asks Studio to save
+window.addEventListener('message', event => {
+  const msg = event.data;
+  if (event.origin !== window.location.origin || msg == null || msg.type !== 'open-editors-save-request') {
+    return;
+  }
+
+  // only from the preview frame of that asset (the wrapper, same origin), never from any other window
+  const frame = [...document.querySelectorAll('iframe')].find(f => f.contentWindow === event.source);
+  let editors = null;
+  try {
+    editors = frame != null ? frame.contentWindow.openEditors : null;
+  } catch (e) {
+    // another origin: not one of ours
+  }
+  if (editors == null || editors.assetId == null || editors.assetId !== msg.assetId) {
+    return;
+  }
+  const asset = jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().getEntityById(editors.assetId, false);
+  if (asset != null && OFFICE.test(asset.name || '')) {
+    saveAsset(asset, editors);
+  }
+});
 class SaveEditsButton extends react__WEBPACK_IMPORTED_MODULE_0__.Component {
   constructor(props) {
     super(props);
-    this.state = {
-      saving: false
-    };
+    this.update = () => this.forceUpdate();
   }
-  async save(asset) {
+  componentDidMount() {
+    savingListeners.add(this.update);
+  }
+  componentWillUnmount() {
+    savingListeners.delete(this.update);
+  }
+  save(asset) {
     const editors = editorFor(asset);
     if (editors == null) {
       alert('Open the preview of ' + asset.name + ' first, then save the edits made there.');
       return;
     }
-    if (editors.save !== true) {
-      alert('Saving from the editor is turned off for this file type.');
-      return;
-    }
-    this.setState({
-      saving: true
-    });
-    try {
-      // the editor answers 'save' only once the document is open: until then it holds an empty one, which must never
-      // be saved over the asset
-      const reply = await editors.ask('save');
-      if (reply == null || reply.ok !== true || reply.bytes == null || reply.bytes.length === 0) {
-        alert(reply != null && reply.error === 'not-open' ? 'The file is not open in the editor yet, so there is nothing to save. Wait for it to load and try again.' : 'The editor did not return the file, so the asset was not changed.');
-        return;
-      }
-      const content = toBase64(reply.bytes);
-
-      // the same as jsreport-assets' Upload button does for an existing asset
-      if ((jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().workspaces)) {
-        jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().updateEntity({
-          name: asset.name,
-          content
-        });
-        await jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().workspaces.save();
-        await editors.ask('saved', 3000);
-      } else {
-        await jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().api.patch(`/odata/assets(${asset._id})`, {
-          data: {
-            content
-          }
-        });
-        await editors.ask('saved', 3000);
-        jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().loadEntity(asset._id, true);
-      }
-    } catch (e) {
-      alert('The asset could not be saved: ' + (e && e.message ? e.message : e));
-    } finally {
-      this.setState({
-        saving: false
-      });
-    }
+    saveAsset(asset, editors);
   }
   render() {
     const tab = this.props.tab;
@@ -198,14 +238,14 @@ class SaveEditsButton extends react__WEBPACK_IMPORTED_MODULE_0__.Component {
       return null;
     }
     return /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0___default().createElement("div", {
-      className: `toolbar-button ${this.state.saving ? 'disabled' : ''}`,
+      className: `toolbar-button ${saving ? 'disabled' : ''}`,
       onClick: () => {
-        if (!this.state.saving) this.save(asset);
+        if (!saving) this.save(asset);
       },
-      title: 'Save the edits made in the preview to ' + asset.name
+      title: 'Save the edits made in the preview to ' + asset.name + ' (or use the editor’s own Save, or Ctrl+S in it)'
     }, /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0___default().createElement("i", {
       className: "fa fa-floppy-o"
-    }), this.state.saving ? 'Saving..' : 'Save edits');
+    }), saving ? 'Saving..' : 'Save edits');
   }
 }
 jsreport_studio__WEBPACK_IMPORTED_MODULE_1___default().addToolbarComponent(SaveEditsButton);
