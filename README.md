@@ -39,13 +39,51 @@ To drop the Office Online notice Studio shows before a preview, also set `office
 
 | Setting | |
 | --- | --- |
-| `docx`, `xlsx` | Editor settings for that type, or `false` to keep Office Online for it. A `report` or `asset` section inside applies to one kind only. Report previews are always read-only; `asset: { save: false }` hides the Save edits button. |
+| `docx`, `xlsx` | Editor settings for that type, or `false` to keep Office Online for it. A `report` or `asset` section inside applies to one kind only. Report previews are always read-only; `asset: { save: false }` hides the Save edits button. Fonts: see [Fonts](#fonts). |
 | `sandbox` | Default `true`: the editor page runs sandboxed (an opaque origin). Turn it off only for a browser that refuses sandboxed pages. |
 | `address`, `addressPort`, `addressHost` | Serve the editor page from its own address instead. Use another domain than Studio's, because a sibling subdomain is the same site. jsreport listens on `addressPort` (default: the address's port) on `addressHost` (default `127.0.0.1`). An https address needs a proxy in front. |
 | `maxBytes` | Bigger documents are returned for download instead (default 50 MB). |
 
 A render request can pass `options.openEditors: false` to get the usual preview, or
 `options.openEditors: { docx: {...} }` to change the editor settings for that report.
+
+## Fonts
+
+A document names its fonts ("Calibri", "Aptos") but rarely contains them. The editors draw the text in the browser and
+use, in this order:
+
+1. **Fonts installed on the viewer's computer.** On a PC with Office, Calibri, Cambria and Arial are used as they are.
+2. **Stand-in fonts served by jsreport** (docx; on by default, `fonts: { base: 'local' }`). These are metric-compatible
+   free fonts from open-docx-editor (about 1.8 MB, loaded only when needed): Carlito for Calibri, Caladea for Cambria,
+   Liberation for Arial, Times New Roman and Courier New, and a stand-in for Aptos. Lines and pages break as in Word
+   on a computer without Office.
+3. **open-metric-fonts** (off by default). These are look-alikes for about 150 more Microsoft fonts (Segoe UI, Tahoma,
+   Century Gothic...). With `fonts.omf: 'local'`, jsreport serves them from one folder for both editors. To fill it
+   once from the open-metric-fonts GitHub release, set `omfDownload`. Each file is checked against a SHA-256 pinned
+   in this extension before it's kept:
+
+   ```json
+   "open-editors": {
+     "docx": { "fonts": { "omf": "local", "omfDownload": { "families": ["Segoe UI", "Tahoma"] } } },
+     "xlsx": { "fonts": { "omf": "local" } }
+   }
+   ```
+
+   `families` takes `"all"`. The folder is `docx-editor-fonts/` under jsreport's root, or `omfDownload.directory`.
+   `omf` can also be the address of a folder you host yourself.
+4. **The browser's own fallback.** The text still shows, but lines may break elsewhere than in Word.
+
+Nothing is fetched from outside your server unless you set `omf` to an outside address or turn on `omfDownload`
+(github.com, once). A download that fails is logged, jsreport keeps running, and those fonts fall back. Fonts embedded in
+a .docx are used first. A font with no stand-in, such as a corporate typeface, falls back to a similar one. Install it on
+the viewers' computers or embed it in the template in Word.
+
+**CORS.** The sandboxed editor page has no origin of its own, so the browser loads the editor and its fonts as
+cross-origin requests. jsreport answers everything under `/docx-editor/` and `/xlsx-editor/` (public files, nothing
+secret) with `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin`. A proxy in front of
+jsreport must pass those headers on and forward both paths, the separate `address` too. A content security policy you
+add must allow fonts from jsreport's address (and from your `omf` address, if it's elsewhere). With `address`, the page
+and its fonts share one origin.
 
 ## How it works
 

@@ -240,3 +240,65 @@ describe('open-editors security', () => {
     html.should.containEql('&lt;/script&gt;')
   })
 })
+
+describe('open-editors fonts', () => {
+  let reporter
+  let root
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'open-editors-fonts-'))
+    const dir = path.join(root, 'docx-editor-fonts', '1.2.0', 'lagoon', 'files')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'lagoon-latin-400-normal.woff2'), 'not really a font')
+  })
+
+  afterEach(async () => {
+    if (reporter) await reporter.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  function withRoot (editors) {
+    return JsReport({ httpPort: 5496, rootDirectory: root, store: { provider: 'memory' } })
+      .use(require('@jsreport/jsreport-express')())
+      .use(require('@jsreport/jsreport-assets')())
+      .use(require('../')(editors))
+  }
+
+  it('serves the shared open-metric-fonts when only xlsx asks for them', async () => {
+    reporter = withRoot({ xlsx: { fonts: { omf: 'local' } } })
+    await reporter.init()
+
+    const res = await supertest(reporter.express.app).get('/docx-editor/fonts/omf/lagoon/files/lagoon-latin-400-normal.woff2').expect(200)
+    res.headers['content-type'].should.be.eql('font/woff2')
+    res.headers['access-control-allow-origin'].should.be.eql('*')
+    await supertest(reporter.express.app).get('/docx-editor/fonts/omf/lagoon/files/..%2f..%2fx.woff2').expect(404)
+  })
+
+  it('serves no open-metric-fonts unless a type asks for them', async () => {
+    reporter = withRoot({})
+    await reporter.init()
+
+    await supertest(reporter.express.app).get('/docx-editor/fonts/omf/lagoon/files/lagoon-latin-400-normal.woff2').expect(404)
+  })
+
+  it('passes xlsx fonts.omf local to the page and keeps omfDownload off it', async () => {
+    reporter = withRoot({ xlsx: { fonts: { omf: 'local', omfDownload: { families: ['Tahoma'] } } } })
+    await reporter.init()
+    const asset = await reporter.documentStore.collection('assets').insert({ name: 'book.xlsx', content: Buffer.from('PK') })
+
+    const res = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`).expect(200)
+    res.text.should.containEql('"fonts":{"omf":"local"}')
+    res.text.should.not.containEql('omfDownload')
+  })
+
+  it('maps fonts.omf local to the served folder for both editors', async () => {
+    reporter = withRoot({})
+    await reporter.init()
+
+    for (const kind of ['docx', 'xlsx']) {
+      const res = await supertest(reporter.express.app).get(`/open-editors/editor/${kind}`).expect(200)
+      res.text.should.containEql('"omf":"/docx-editor/fonts/omf/"')
+      res.text.should.containEql("if (settings.fonts.omf === 'local') settings.fonts.omf = base + info.omf")
+    }
+  })
+})
