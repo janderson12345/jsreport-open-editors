@@ -1,0 +1,11 @@
+{
+  "name": "lodash.omit",
+  "version": "4.18.1",
+  "private": true,
+  "description": "Dev-only stand-in for lodash.omit 4.5.0, which @jsreport/jsreport-core requires and which has no patched release: it re-exports omit from lodash 4.18 (patched).",
+  "main": "index.js",
+  "license": "MIT",
+  "dependencies": {
+    "lodash": "^4.18.1"
+  }
+}

@@ -48,6 +48,7 @@
     "@jsreport/jsreport-handlebars": "4.x",
     "@jsreport/jsreport-xlsx": "4.x",
     "@jsreport/studio-dev": "4.x",
+    "lodash.omit": "file:tools/lodash.omit",
     "mocha": "12.x",
     "should": "13.x",
     "standard": "16.x",
@@ -55,9 +56,24 @@
   },
   "overrides": {
     "@babel/core": "^7.29.17",
+    "@babel/runtime-corejs3": "^7.29.17",
     "postcss": "^8.5.34",
     "webpack": "^5.113.0",
+    "lodash.omit": "$lodash.omit",
+    "archiver-utils": {
+      "glob": "^14.0.6"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.12"
+    },
     "mocha": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.12"
+    },
+    "clean-webpack-plugin": {
+      "del": "^6.1.1"
+    },
+    "rimraf": {
       "glob": "^14.0.6"
     }
   },
