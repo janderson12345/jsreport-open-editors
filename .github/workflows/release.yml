@@ -1,5 +1,9 @@
 # Publishes the extension to npm when a version tag (v0.1.0, ...) is pushed, with npm provenance through trusted
-# publishing (no npm token stored in this repository). The tag must match package.json's version; the tests run first.
+# publishing (no npm token stored in this repository). The tag must match package.json's version.
+#
+# Two jobs: "test" installs the dependencies (and their install scripts) and runs the tests with no publishing rights;
+# "publish" holds the npm rights and installs nothing, packing the committed files as they are (studio/main.js is
+# built and committed; the test job checks it is up to date).
 name: release
 
 on:
@@ -11,7 +15,38 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Check the tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - run: npm install --no-audit --no-fund
+
+      - run: npm test
+
+      - name: Check the committed Studio bundle is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- studio/main.js
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -27,16 +62,5 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - name: Check the tag matches package.json
-        run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
-            exit 1
-          fi
-
-      - run: npm install --no-audit --no-fund
-
-      - run: npm test
-
-      - run: npm publish --provenance --access public
+      # --ignore-scripts: nothing is installed or built here, the committed files are published
+      - run: npm publish --provenance --access public --ignore-scripts

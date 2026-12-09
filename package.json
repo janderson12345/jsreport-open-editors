@@ -30,7 +30,6 @@
   "scripts": {
     "build": "jsreport-studio-build",
     "lint": "standard",
-    "prepublishOnly": "jsreport-studio-build",
     "test": "mocha test --timeout 30000 --exit && standard"
   },
   "dependencies": {
