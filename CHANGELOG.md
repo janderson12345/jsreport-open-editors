@@ -12,7 +12,7 @@ minor version may change settings.
   Copy and xlsx Save As still download a new file.
 - **xlsx charts** (open-xlsx-editor 0.9.4): chart values from the cells jsreport filled rather than the template's
   cached values, axis number formats (dates, currency), reversed category order, and rotated category labels.
-- **Release workflow**: tests and publishing in separate jobs; `npm ci` from a committed lockfile.
+- **Release workflow**: the tests install with `npm ci` from a committed lockfile.
 
 ## 0.1.0 (2026-12-09)
 
