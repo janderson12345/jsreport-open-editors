@@ -12,12 +12,20 @@
   ],
   "license": "MIT",
   "author": "Justin Anderson",
+  "homepage": "https://github.com/janderson12345/jsreport-open-editors#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janderson12345/jsreport-open-editors.git"
+  },
+  "bugs": {
+    "url": "https://github.com/janderson12345/jsreport-open-editors/issues"
+  },
   "files": [
     "lib",
     "studio/main.js",
-    "studio/main.css",
     "index.js",
-    "jsreport.config.js"
+    "jsreport.config.js",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "jsreport-studio-build",
@@ -34,6 +42,7 @@
   },
   "devDependencies": {
     "@jsreport/jsreport-assets": "4.x",
+    "@jsreport/jsreport-authentication": "4.x",
     "@jsreport/jsreport-core": "4.x",
     "@jsreport/jsreport-docx": "4.x",
     "@jsreport/jsreport-express": "4.x",
@@ -42,7 +51,8 @@
     "@jsreport/studio-dev": "4.x",
     "mocha": "11.x",
     "should": "13.x",
-    "standard": "16.x"
+    "standard": "16.x",
+    "supertest": "7.x"
   },
   "engines": {
     "node": ">=22.18"

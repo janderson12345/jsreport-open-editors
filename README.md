@@ -9,7 +9,8 @@ documents are never uploaded to an outside server.
   a run result is output, not something to edit. Studio's own download still works. This covers the docx, xlsx and html-to-xlsx recipes, and any recipe that uses `@jsreport/office`. pptx stays on
   Office Online.
 - **Asset previews.** The preview of a `.docx` / `.xlsx` asset opens in the editor, and so does the asset shown on a
-  docx template's tab. The **Save edits** toolbar button writes the edited file back to the asset.
+  docx template's tab. The **Save edits** toolbar button, or Ctrl+S in the editor, writes the edited file back to
+  the asset.
 
 No change to jsreport is needed.
 
