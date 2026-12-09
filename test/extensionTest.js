@@ -334,6 +334,7 @@ describe('open-editors own Save', () => {
       html.should.containEql('settings.onSaveFile = (bytes) => saveFile(bytes)')
       html.should.containEql('if (canSave) {')
       html.should.containEql('editor.requestSave().then(')
+      html.should.containEql("if (!ready) {\n      return Promise.reject(new Error('the file is still opening, so nothing was saved'))")
       html.should.not.containEql('keydown')
       html.should.not.containEql('settings.onSave =')
     }
