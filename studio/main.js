@@ -144,7 +144,7 @@ function setSaving(value) {
   savingListeners.forEach(fn => fn());
 }
 
-// stores the edited file of the editor preview `editors` into `asset`: the Save edits button, and the editor's own Save
+// stores the edited file of the editor preview `editors` into `asset`: the Save edits button, and Ctrl+S in the editor
 async function saveAsset(asset, editors) {
   if (editors.save !== true) {
     alert('Saving from the editor is turned off for this file type.');
@@ -188,7 +188,7 @@ async function saveAsset(asset, editors) {
   }
 }
 
-// the editor's own Save (its ribbon, Ctrl+S, xlsx Save As): the wrapper page of an asset preview asks Studio to save
+// Ctrl+S in the editor: the wrapper page of an asset preview asks Studio to save
 window.addEventListener('message', event => {
   const msg = event.data;
   if (event.origin !== window.location.origin || msg == null || msg.type !== 'open-editors-save-request') {
@@ -242,7 +242,7 @@ class SaveEditsButton extends react__WEBPACK_IMPORTED_MODULE_0__.Component {
       onClick: () => {
         if (!saving) this.save(asset);
       },
-      title: 'Save the edits made in the preview to ' + asset.name + ' (or use the editor’s own Save, or Ctrl+S in it)'
+      title: 'Save the edits made in the preview to ' + asset.name + ' (or press Ctrl+S in the editor)'
     }, /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0___default().createElement("i", {
       className: "fa fa-floppy-o"
     }), saving ? 'Saving..' : 'Save edits');

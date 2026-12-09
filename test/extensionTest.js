@@ -326,12 +326,12 @@ describe('open-editors own Save', () => {
     html.should.containEql('save: config.save && config.assetId != null')
   })
 
-  it('routes the editors\' own Save and Ctrl+S to a save request', () => {
+  it('routes Ctrl+S in the editors to a save request and leaves their own save hooks alone', () => {
     for (const kind of ['docx', 'xlsx']) {
       const html = require('../lib/editorPage')(kind)
       html.should.containEql("toParent({ type: 'open-editors-save-request' })")
       html.should.containEql("e.key.toLowerCase() === 's'")
     }
-    require('../lib/editorPage')('xlsx').should.containEql('if (/\\.xlsx$/i.test(file.fileName')
+    require('../lib/editorPage')('docx').should.not.containEql('settings.onSave')
   })
 })
