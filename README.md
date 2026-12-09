@@ -70,13 +70,44 @@ use, in this order:
    ```
 
    `families` takes `"all"`. The folder is `docx-editor-fonts/` under jsreport's root, or `omfDownload.directory`.
-   `omf` can also be the address of a folder you host yourself.
+   `omf` can also be the address of a folder you host yourself. No internet access on the server? See
+   [Fonts without internet access](#fonts-without-internet-access).
 4. **The browser's own fallback.** The text still shows, but lines may break elsewhere than in Word.
 
 Nothing is fetched from outside your server unless you set `omf` to an outside address or turn on `omfDownload`
 (github.com, once). A download that fails is logged, jsreport keeps running, and those fonts fall back. Fonts embedded in
 a .docx are used first. A font with no stand-in, such as a corporate typeface, falls back to a similar one. Install it on
 the viewers' computers or embed it in the template in Word.
+
+### Fonts without internet access
+
+The stand-in fonts (step 2) need nothing at runtime: they ship inside open-docx-editor. Only the open-metric-fonts
+(step 3) are downloaded. Without internet access at runtime, use one of these:
+
+- **Through a proxy.** The download honours `HTTPS_PROXY` / `HTTP_PROXY` (and `NO_PROXY`). It reaches `github.com`,
+  which redirects release files to GitHub's file hosts (`*.githubusercontent.com`). Allow both.
+- **Fill the folder on a connected machine, then copy it.** Run jsreport with the same version of this extension and
+  the same `omfDownload` once on a machine with internet access. When the log says the families are downloaded, copy
+  the whole `docx-editor-fonts/` folder to the same place on the offline server. There, jsreport finds every family
+  present and downloads nothing. Keep `omf: "local"`; `omfDownload` may stay too.
+- **By hand.** From the open-metric-fonts release that this extension's editors use (now
+  [v1.2.0](https://github.com/open-metric-fonts/open-metric-fonts/releases/tag/v1.2.0)), get `SHA256SUMS.txt` and the
+  `<package>-1.2.0.zip` files you want. Check each zip against `SHA256SUMS.txt`, for example with
+  `Get-FileHash <zip> -Algorithm SHA256` in PowerShell or `sha256sum -c SHA256SUMS.txt --ignore-missing`. Then lay out
+  each package from its zip's `<package>/web/` folder like this:
+
+  ```text
+  docx-editor-fonts/          (or your omfDownload.directory; relative to jsreport's root)
+    1.2.0/
+      <package>/
+        LICENSE               from <package>/web/LICENSE
+        files/*.woff2         from <package>/web/files/*.woff2
+  ```
+
+  A package is served once its `files/` folder exists. Set `omf: "local"` and leave `omfDownload` out.
+
+After an update of this extension, check its README for the open-metric-fonts release it uses. A new release gets a
+new `1.x.y/` folder, so fill it the same way. A family with no files in the folder falls back (step 4); nothing fails.
 
 **CORS.** The sandboxed editor page has no origin of its own, so the browser loads the editor and its fonts as
 cross-origin requests. jsreport answers everything under `/docx-editor/` and `/xlsx-editor/` (public files, nothing
