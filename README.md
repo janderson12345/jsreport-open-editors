@@ -5,8 +5,8 @@ A jsreport 4 extension that shows docx and xlsx previews in the browser with
 [open-xlsx-editor](https://www.npmjs.com/package/open-xlsx-editor). It replaces the Office Online previews, so the
 documents are never uploaded to an outside server.
 
-- **Report previews.** Studio's preview of a docx or xlsx report opens it in the editor, with a "Download edited" bar.
-  This covers the docx, xlsx and html-to-xlsx recipes, and any recipe that uses `@jsreport/office`. pptx stays on
+- **Report previews.** Studio's preview of a docx or xlsx report (the Run result) opens it in the editor, read-only:
+  a run result is output, not something to edit. Studio's own download still works. This covers the docx, xlsx and html-to-xlsx recipes, and any recipe that uses `@jsreport/office`. pptx stays on
   Office Online.
 - **Asset previews.** The preview of a `.docx` / `.xlsx` asset opens in the editor, and so does the asset shown on a
   docx template's tab. The **Save edits** toolbar button writes the edited file back to the asset.
@@ -39,7 +39,7 @@ To drop the Office Online notice Studio shows before a preview, also set `office
 
 | Setting | |
 | --- | --- |
-| `docx`, `xlsx` | Editor settings for that type, or `false` to keep Office Online for it. A `report` or `asset` section inside applies to one kind only. Use `download: false` (report) or `save: false` (asset) to hide that button. |
+| `docx`, `xlsx` | Editor settings for that type, or `false` to keep Office Online for it. A `report` or `asset` section inside applies to one kind only. Report previews are always read-only; `asset: { save: false }` hides the Save edits button. |
 | `sandbox` | Default `true`: the editor page runs sandboxed (an opaque origin). Turn it off only for a browser that refuses sandboxed pages. |
 | `address`, `addressPort`, `addressHost` | Serve the editor page from its own address instead. Use another domain than Studio's, because a sibling subdomain is the same site. jsreport listens on `addressPort` (default: the address's port) on `addressHost` (default `127.0.0.1`). An https address needs a proxy in front. |
 | `maxBytes` | Bigger documents are returned for download instead (default 50 MB). |

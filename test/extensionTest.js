@@ -36,6 +36,7 @@ describe('open-editors report previews', () => {
     res.meta.contentType.should.be.eql('text/html')
     html.should.containEql('<meta name="jsreport-open-editors" content="docx">')
     html.should.containEql('/open-editors/editor/docx')
+    html.should.containEql('"readOnly":true')
     html.should.not.containEql('view.officeapps.live.com')
   })
 
@@ -121,6 +122,7 @@ describe('open-editors routes', () => {
     res.text.should.containEql('<meta name="jsreport-open-editors" content="docx">')
     res.text.should.containEql(`"assetId":"${asset._id}"`)
     res.text.should.containEql('"save":true')
+    res.text.should.not.containEql('"readOnly":true')
   })
 
   it('leaves a pptx asset to jsreport-assets', async () => {
@@ -183,5 +185,58 @@ describe('open-editors address', () => {
 
     html.should.containEql('"editorUrl":"http://localhost:5497/open-editors/editor/docx"')
     html.should.containEql('"editorOrigin":"http://localhost:5497"')
+  })
+})
+
+describe('open-editors security', () => {
+  let reporter
+
+  afterEach(() => reporter && reporter.close())
+
+  it('needs the login for an asset preview when authentication is on', async () => {
+    reporter = JsReport({ httpPort: 5496, store: { provider: 'memory' } })
+      .use(require('@jsreport/jsreport-express')())
+      .use(require('@jsreport/jsreport-authentication')({ cookieSession: { secret: 'test secret' }, admin: { username: 'admin', password: 'password' } }))
+      .use(require('@jsreport/jsreport-assets')())
+      .use(require('../')())
+    await reporter.init()
+    const asset = await reporter.documentStore.collection('assets').insert({ name: 'letter.docx', content: fixture('letter.docx') })
+
+    const anonymous = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`)
+    anonymous.status.should.be.eql(401)
+    should(anonymous.text || '').not.containEql('jsreport-open-editors')
+
+    const admin = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`)
+      .set('Authorization', 'Basic ' + Buffer.from('admin:password').toString('base64'))
+      .expect(200)
+    admin.text.should.containEql('<meta name="jsreport-open-editors" content="docx">')
+  })
+
+  it('gives the wrapper a content policy and the sandboxed editor origin', async () => {
+    reporter = createReporter()
+    await reporter.init()
+    const asset = await reporter.documentStore.collection('assets').insert({ name: 'letter.docx', content: fixture('letter.docx') })
+
+    const res = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`).expect(200)
+    const nonce = /<script nonce="([^"]+)">/.exec(res.text)[1]
+
+    res.text.should.containEql(`script-src &#39;nonce-${nonce}&#39;`)
+    res.text.should.containEql('default-src &#39;none&#39;')
+    res.text.should.containEql('"editorOrigin":"null"')
+  })
+
+  it('escapes a file name and settings that try to end the script', () => {
+    const html = require('../lib/wrapperPage')({
+      kind: 'docx',
+      editorUrl: 'http://localhost/open-editors/editor/docx',
+      editorOrigin: 'null',
+      buffer: Buffer.from('x'),
+      fileName: '</script><script>alert(1)</script>.docx',
+      settings: { title: '</script><img src=x>' }
+    })
+
+    html.should.not.containEql('<script>alert(1)')
+    html.should.not.containEql('<img src=x>')
+    html.should.containEql('&lt;/script&gt;')
   })
 })
