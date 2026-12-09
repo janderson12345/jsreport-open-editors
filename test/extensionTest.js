@@ -1,0 +1,187 @@
+const path = require('path')
+const fs = require('fs')
+const should = require('should')
+const supertest = require('supertest')
+const JsReport = require('@jsreport/jsreport-core')
+
+const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name))
+
+function createReporter (editors = {}) {
+  return JsReport({ httpPort: 5496, store: { provider: 'memory' }, templatingEngines: { strategy: 'in-process' } })
+    .use(require('@jsreport/jsreport-express')())
+    .use(require('@jsreport/jsreport-handlebars')())
+    .use(require('@jsreport/jsreport-assets')())
+    .use(require('@jsreport/jsreport-docx')())
+    .use(require('@jsreport/jsreport-xlsx')())
+    .use(require('../')(editors))
+}
+
+async function docxTemplate (reporter) {
+  await reporter.documentStore.collection('assets').insert({ name: 'letter.docx', shortid: 'letter', content: fixture('letter.docx') })
+  return { recipe: 'docx', engine: 'handlebars', docx: { templateAssetShortid: 'letter' } }
+}
+
+describe('open-editors report previews', () => {
+  let reporter
+
+  afterEach(() => reporter && reporter.close())
+
+  it('returns the wrapper page for a docx preview', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    const res = await reporter.render({ template: await docxTemplate(reporter), options: { preview: true } })
+    const html = (await res.output.getBuffer()).toString()
+
+    res.meta.contentType.should.be.eql('text/html')
+    html.should.containEql('<meta name="jsreport-open-editors" content="docx">')
+    html.should.containEql('/open-editors/editor/docx')
+    html.should.not.containEql('view.officeapps.live.com')
+  })
+
+  it('returns the plain document without preview', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    const res = await reporter.render({ template: await docxTemplate(reporter) })
+    const buf = await res.output.getBuffer()
+
+    buf.slice(0, 2).toString().should.be.eql('PK')
+  })
+
+  it('keeps Office Online when the type is set to false', async () => {
+    reporter = createReporter({ docx: false })
+    await reporter.init()
+
+    const res = await reporter.render({ template: await docxTemplate(reporter), options: { preview: true, office: { preview: true } } })
+    const html = (await res.output.getBuffer()).toString()
+
+    html.should.not.containEql('jsreport-open-editors')
+  })
+
+  it('returns the plain document when it is over maxBytes', async () => {
+    reporter = createReporter({ maxBytes: 10 })
+    await reporter.init()
+
+    const res = await reporter.render({ template: await docxTemplate(reporter), options: { preview: true } })
+    const buf = await res.output.getBuffer()
+
+    buf.slice(0, 2).toString().should.be.eql('PK')
+  })
+
+  it('options.openEditors false gives the upstream preview', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    const res = await reporter.render({ template: await docxTemplate(reporter), options: { preview: true, openEditors: false } })
+    const html = (await res.output.getBuffer()).toString()
+
+    html.should.not.containEql('jsreport-open-editors')
+  })
+})
+
+describe('open-editors routes', () => {
+  let reporter
+
+  afterEach(() => reporter && reporter.close())
+
+  it('serves the editor page sandboxed', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    const res = await supertest(reporter.express.app).get('/open-editors/editor/docx').expect(200)
+
+    res.headers['content-security-policy'].should.be.eql('sandbox allow-scripts allow-downloads allow-modals')
+    res.text.should.containEql('mountDocxEditor')
+  })
+
+  it('serves no editor page for other kinds', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    await supertest(reporter.express.app).get('/open-editors/editor/pptx').expect(404)
+  })
+
+  it('serves the editor bundles with CORS', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    const res = await supertest(reporter.express.app).get('/xlsx-editor/open-xlsx-editor.js').expect(200)
+    res.headers['access-control-allow-origin'].should.be.eql('*')
+    await supertest(reporter.express.app).get('/docx-editor/package.json').expect(404)
+  })
+
+  it('shows a docx asset in the editor', async () => {
+    reporter = createReporter()
+    await reporter.init()
+    const asset = await reporter.documentStore.collection('assets').insert({ name: 'letter.docx', content: fixture('letter.docx') })
+
+    const res = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`).expect(200)
+
+    res.text.should.containEql('<meta name="jsreport-open-editors" content="docx">')
+    res.text.should.containEql(`"assetId":"${asset._id}"`)
+    res.text.should.containEql('"save":true')
+  })
+
+  it('leaves a pptx asset to jsreport-assets', async () => {
+    reporter = createReporter()
+    await reporter.init()
+    const asset = await reporter.documentStore.collection('assets').insert({ name: 'deck.pptx', content: Buffer.from('not really a deck') })
+
+    const res = await supertest(reporter.express.app).get(`/assets/office/${asset._id}/content`)
+
+    should(res.text || '').not.containEql('jsreport-open-editors')
+  })
+
+  it('leaves a missing asset to jsreport-assets', async () => {
+    reporter = createReporter()
+    await reporter.init()
+
+    const res = await supertest(reporter.express.app).get('/assets/office/missing/content')
+    res.status.should.not.be.eql(200)
+  })
+})
+
+describe('open-editors address', () => {
+  let reporter
+
+  afterEach(() => reporter && reporter.close())
+
+  it('refuses an address on Studio\'s port', async () => {
+    reporter = createReporter({ address: 'http://localhost:5496' })
+    await reporter.init().should.be.rejectedWith(/Studio's own/)
+    reporter = null
+  })
+
+  it('serves the editor page only on the address', async () => {
+    reporter = createReporter({ address: 'http://localhost:5497' })
+    await reporter.init()
+
+    await supertest(reporter.express.app).get('/open-editors/editor/docx').expect(404)
+    const res = await supertest('http://localhost:5497').get('/open-editors/editor/docx').expect(200)
+    res.headers['content-security-policy'].should.containEql('allow-same-origin')
+    await supertest('http://localhost:5497').get('/api/ping').expect(404)
+  })
+
+  it('refuses requests from the address on Studio\'s address', async () => {
+    reporter = createReporter({ address: 'http://localhost:5497' })
+    await reporter.init()
+
+    await supertest(reporter.express.app).post('/api/report').set('Origin', 'http://localhost:5497').send({}).expect(403)
+    await supertest(reporter.express.app).get('/api/ping')
+      .set('Cookie', 'session=x').set('Sec-Fetch-Site', 'cross-site').set('Sec-Fetch-Mode', 'no-cors').set('Sec-Fetch-Dest', 'image')
+      .expect(403)
+    await supertest(reporter.express.app).get('/api/ping').expect(200)
+  })
+
+  it('points report previews at the address', async () => {
+    reporter = createReporter({ address: 'http://localhost:5497' })
+    await reporter.init()
+
+    const res = await reporter.render({ template: await docxTemplate(reporter), options: { preview: true } })
+    const html = (await res.output.getBuffer()).toString()
+
+    html.should.containEql('"editorUrl":"http://localhost:5497/open-editors/editor/docx"')
+    html.should.containEql('"editorOrigin":"http://localhost:5497"')
+  })
+})

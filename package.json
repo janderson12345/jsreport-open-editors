@@ -1,0 +1,59 @@
+{
+  "name": "jsreport-open-editors",
+  "version": "0.1.0",
+  "description": "jsreport extension: preview and edit docx and xlsx reports and assets in the browser with open-docx-editor and open-xlsx-editor, instead of uploading them to Office Online",
+  "keywords": [
+    "jsreport",
+    "jsreport-extension",
+    "docx",
+    "xlsx",
+    "preview",
+    "editor"
+  ],
+  "license": "MIT",
+  "author": "Justin Anderson",
+  "files": [
+    "lib",
+    "studio/main.js",
+    "studio/main.css",
+    "index.js",
+    "jsreport.config.js"
+  ],
+  "scripts": {
+    "build": "jsreport-studio-build",
+    "lint": "standard",
+    "prepublishOnly": "jsreport-studio-build",
+    "test": "mocha test --timeout 30000 --exit && standard"
+  },
+  "dependencies": {
+    "@jsreport/office": "4.x",
+    "axios": "1.x",
+    "open-docx-editor": "0.9.3",
+    "open-xlsx-editor": "0.9.3",
+    "yauzl": "3.x"
+  },
+  "devDependencies": {
+    "@jsreport/jsreport-assets": "4.x",
+    "@jsreport/jsreport-core": "4.x",
+    "@jsreport/jsreport-docx": "4.x",
+    "@jsreport/jsreport-express": "4.x",
+    "@jsreport/jsreport-handlebars": "4.x",
+    "@jsreport/jsreport-xlsx": "4.x",
+    "@jsreport/studio-dev": "4.x",
+    "mocha": "11.x",
+    "should": "13.x",
+    "standard": "16.x"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "standard": {
+    "env": {
+      "node": true,
+      "mocha": true
+    },
+    "ignore": [
+      "studio/"
+    ]
+  }
+}
