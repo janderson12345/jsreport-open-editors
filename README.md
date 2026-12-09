@@ -9,8 +9,8 @@ documents are never uploaded to an outside server.
   a run result is output, not something to edit. Studio's own download still works. This covers the docx, xlsx and html-to-xlsx recipes, and any recipe that uses `@jsreport/office`. pptx stays on
   Office Online.
 - **Asset previews.** The preview of a `.docx` / `.xlsx` asset opens in the editor, and so does the asset shown on a
-  docx template's tab. The **Save edits** toolbar button, or Ctrl+S in the editor, writes the edited file back to
-  the asset.
+  docx template's tab. The editor's own **Save** (File > Save, its Save button, Ctrl+S), or Studio's **Save edits**
+  toolbar button, writes the edited file back to the asset.
 
 No change to jsreport is needed.
 
@@ -40,7 +40,7 @@ To drop the Office Online notice Studio shows before a preview, also set `office
 
 | Setting | |
 | --- | --- |
-| `docx`, `xlsx` | Editor settings for that type, or `false` to keep Office Online for it. A `report` or `asset` section inside applies to one kind only. Report previews are always read-only; `asset: { save: false }` hides the Save edits button. Fonts: see [Fonts](#fonts). |
+| `docx`, `xlsx` | Editor settings for that type, or `false` to keep Office Online for it. A `report` or `asset` section inside applies to one kind only. Report previews are always read-only; `asset: { save: false }` turns saving off (no Save in the editor). Fonts: see [Fonts](#fonts). |
 | `sandbox` | Default `true`: the editor page runs sandboxed (an opaque origin). Turn it off only for a browser that refuses sandboxed pages. |
 | `address`, `addressPort`, `addressHost` | Serve the editor page from its own address instead. Use another domain than Studio's, because a sibling subdomain is the same site. jsreport listens on `addressPort` (default: the address's port) on `addressHost` (default `127.0.0.1`). An https address needs a proxy in front. |
 | `maxBytes` | Bigger documents are returned for download instead (default 50 MB). |

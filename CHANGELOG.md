@@ -3,6 +3,17 @@
 All notable changes to this extension. Versions follow [semantic versioning](https://semver.org/): while it is 0.x, a
 minor version may change settings.
 
+## 0.2.0 (2026-12-09)
+
+- **open-docx-editor and open-xlsx-editor 0.9.4.**
+- **The editor's own Save** in an asset preview: File > Save, the editor's Save button and Ctrl+S write the file back
+  to the asset through Studio. The editor shows Saving..., marks the file saved, or shows why it could not be saved.
+  Studio's **Save edits** button runs the same Save. The extension's own Ctrl+S handler is gone. docx File > Create a
+  Copy and xlsx Save As still download a new file.
+- **xlsx charts** (open-xlsx-editor 0.9.4): chart values from the cells jsreport filled rather than the template's
+  cached values, axis number formats (dates, currency), reversed category order, and rotated category labels.
+- **Release workflow**: tests and publishing in separate jobs; `npm ci` from a committed lockfile.
+
 ## 0.1.0 (2026-12-09)
 
 First release, for jsreport 4.x with open-docx-editor 0.9.3 and open-xlsx-editor 0.9.3.

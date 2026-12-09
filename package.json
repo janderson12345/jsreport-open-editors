@@ -1,6 +1,6 @@
 {
   "name": "jsreport-open-editors",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "jsreport extension: preview and edit docx and xlsx reports and assets in the browser with open-docx-editor and open-xlsx-editor, instead of uploading them to Office Online",
   "keywords": [
     "jsreport",
