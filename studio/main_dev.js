@@ -26,16 +26,33 @@ function assetOf (entity) {
   return null
 }
 
+// the wrapper page's openEditors in `frame` when it is this extension's preview of an asset, else null. Other frames
+// on Studio's origin (an HTML report's preview, a script's output) could set window.openEditors themselves, so the
+// frame's own address must be the asset preview route of that very asset
+function wrapperIn (frame) {
+  let editors = null
+  let pathname = null
+
+  try {
+    editors = frame.contentWindow != null ? frame.contentWindow.openEditors : null
+    pathname = frame.contentWindow.location.pathname
+  } catch (e) {
+    // another origin: not one of ours
+    return null
+  }
+
+  if (editors == null || typeof editors.assetId !== 'string' || editors.assetId === '' ||
+    !pathname.endsWith(`/assets/office/${encodeURIComponent(editors.assetId)}/content`)) {
+    return null
+  }
+
+  return editors
+}
+
 // the visible editor preview of that asset, or null
 function editorFor (asset) {
   for (const frame of document.querySelectorAll('iframe')) {
-    let editors = null
-
-    try {
-      editors = frame.contentWindow != null ? frame.contentWindow.openEditors : null
-    } catch (e) {
-      // another origin: not one of ours
-    }
+    const editors = wrapperIn(frame)
 
     if (editors != null && editors.assetId === asset._id && frame.offsetParent != null) {
       return editors
@@ -116,17 +133,11 @@ window.addEventListener('message', (event) => {
     return
   }
 
-  // only from the preview frame of that asset (the wrapper, same origin), never from any other window
+  // only from a visible preview frame of that asset (the wrapper, same origin), never from any other window
   const frame = [...document.querySelectorAll('iframe')].find((f) => f.contentWindow === event.source)
-  let editors = null
+  const editors = frame != null && frame.offsetParent != null ? wrapperIn(frame) : null
 
-  try {
-    editors = frame != null ? frame.contentWindow.openEditors : null
-  } catch (e) {
-    // another origin: not one of ours
-  }
-
-  if (editors == null || editors.assetId == null || editors.assetId !== msg.assetId) {
+  if (editors == null || editors.assetId !== msg.assetId) {
     return
   }
 
