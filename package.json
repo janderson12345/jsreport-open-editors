@@ -48,7 +48,7 @@
     "@jsreport/jsreport-handlebars": "4.x",
     "@jsreport/jsreport-xlsx": "4.x",
     "@jsreport/studio-dev": "4.x",
-    "mocha": "11.x",
+    "mocha": "12.x",
     "should": "13.x",
     "standard": "16.x",
     "supertest": "7.x"
