@@ -36,7 +36,7 @@
     "@jsreport/office": "4.x",
     "axios": "1.x",
     "open-docx-editor": "0.9.4",
-    "open-xlsx-editor": "0.9.4",
+    "open-xlsx-editor": "0.9.5",
     "yauzl": "3.x"
   },
   "devDependencies": {
