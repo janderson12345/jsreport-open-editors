@@ -1,0 +1,8 @@
+{
+  "name": "html-webpack-plugin",
+  "version": "5.6.8",
+  "private": true,
+  "description": "Dev-only stand-in for html-webpack-plugin, which @jsreport/studio-dev loads but this repo's studio build never uses. The real one needs html-minifier-terser, which has no patched release.",
+  "main": "index.js",
+  "license": "MIT"
+}
